@@ -65,6 +65,10 @@ allowBuilds:
 #                  quadratic-time `{a},b}` rewrite (GHSA-q2hr-2g5m-vwhr); 2.1.7
 #                  keeps the same callable export shape.
 #   - compression: serve@14.2.7 (examples/browser) pins an exact 1.8.1 and no newer serve exists.
+#   - cross-spawn: forced past command injection on Windows when spawning batch
+#              files (GHSA-ghv9-86vm-4v8m, critical). A single copy reaches us, via
+#              eslint, which declares `^7.0.6`, so 7.1.x is in range; caret on the
+#              7.x line, deliberately not crossing to 8.x.
 #   - esbuild: forced to the patched 0.28 line (GHSA-g7r4-m6w7-qqqr, dev-server
 #              arbitrary file read on Windows). Safe because the vite override
 #              below resolves vite to 7.3.7, whose esbuild range is
@@ -133,6 +137,7 @@ allowBuilds:
 #              `vite@<=7.3.1: '7.3.2'` entry, which 7.3.2 itself later fell foul of.
 overrides:
   compression: '^1.8.2' # GHSA-vc2v-76pw-4v95 – 2026-10-07
+  cross-spawn: '^7.1.0' # GHSA-ghv9-86vm-4v8m – 2026-12-01
   esbuild: '^0.28.1' # GHSA-g7r4-m6w7-qqqr — 2026-07-14
   fast-uri: '^3.1.9' # GHSA-7p8r-x3mc-p8w7 + GHSA-5jgf-p345-68v8 + GHSA-f65p-4m7j-42xc + GHSA-fph4-wmhf-6fwf + GHSA-jqff-g426-hqxp + GHSA-hrr3-gc8f-f4qj + GHSA-w74x-v6f9-j3xg + GHSA-wjr9-j795-jxcr + GHSA-xhq7-xmqj-769h + GHSA-333x-w4r6-6crp – 2026-11-04
   js-yaml: '^4.3.2' # GHSA-h67p-54hq-rp68 + GHSA-5p4m-2wfm-xmqj + GHSA-2883-xcg3-v3hh — 2026-09-14
