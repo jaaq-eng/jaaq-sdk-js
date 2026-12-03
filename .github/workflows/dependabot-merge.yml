@@ -1,0 +1,125 @@
+# Vendored from jaaq-common's wc-dependabot-merge.yml: a public repo cannot call an internal repo's reusable workflow.
+name: Dependabot merge
+
+on:
+  pull_request:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  auto-merge:
+    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      HAS_APPROVER_KEY: ${{ secrets.DEPENDABOT_APPROVER_PRIVATE_KEY != '' }}
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Decide whether the update may auto-merge
+        id: eligibility
+        run: |
+          set -ux
+          if [[ "${UPDATE_TYPE}" == 'version-update:semver-patch' || "${UPDATE_TYPE}" == 'version-update:semver-minor' ]]; then
+            echo 'auto-merge=true' >> "${GITHUB_OUTPUT}"
+          fi
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+
+      - name: Withdraw auto-merge from an update that is no longer eligible
+        if: steps.eligibility.outputs.auto-merge != 'true'
+        run: |
+          set -ux
+          LABELS=$(gh pr view "${PR_URL}" --json labels --jq '.labels[].name')
+          if grep --quiet --line-regexp 'dependabot-automerge' <<< "${LABELS}"; then
+            gh pr edit "${PR_URL}" --remove-label dependabot-automerge
+          fi
+          if [[ $(gh pr view "${PR_URL}" --json autoMergeRequest --jq '.autoMergeRequest != null') == 'true' ]]; then
+            gh pr merge --disable-auto "${PR_URL}"
+          fi
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Mint an approver token
+        id: approver-token
+        if: >-
+          env.HAS_APPROVER_KEY == 'true' &&
+          github.event.pull_request.user.login == 'dependabot[bot]' &&
+          steps.eligibility.outputs.auto-merge == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23liz5VsYexbScRln7
+          private-key: ${{ secrets.DEPENDABOT_APPROVER_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Enable auto-merge for patch and minor updates
+        if: steps.eligibility.outputs.auto-merge == 'true'
+        run: |
+          set -ux
+          gh label create dependabot-automerge \
+            --description "Dependabot PR eligible for auto-merge" \
+            --color 0e8a16 --force
+          gh pr edit "${PR_URL}" --add-label dependabot-automerge
+          if [[ -n "${APPROVER_TOKEN}" ]]; then
+            GH_TOKEN="${APPROVER_TOKEN}" gh pr review --approve "${PR_URL}"
+            GH_TOKEN="${APPROVER_TOKEN}" gh pr merge --auto --squash "${PR_URL}"
+          else
+            gh pr merge --auto --squash "${PR_URL}"
+          fi
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPROVER_TOKEN: ${{ steps.approver-token.outputs.token }}
+
+  scheduled-merge:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge eligible Dependabot PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -ux
+          PR_NUMBERS=$(gh pr list \
+            --state open \
+            --label dependabot-automerge \
+            --json number,author \
+            --jq '.[] | select(.author.login == "app/dependabot" or .author.login == "dependabot[bot]") | .number')
+
+          if [[ -z "${PR_NUMBERS}" ]]; then
+            echo "No labelled Dependabot PRs open."
+            exit 0
+          fi
+
+          while IFS= read -r PR_NUMBER; do
+            MERGE_STATE=$(gh pr view "${PR_NUMBER}" --json mergeStateStatus --jq '.mergeStateStatus') ||
+              { echo "Failed to check PR #${PR_NUMBER}; skipping."; continue; }
+            if [[ "${MERGE_STATE}" == "CLEAN" ]]; then
+              gh pr merge "${PR_NUMBER}" --squash ||
+                echo "Failed to merge PR #${PR_NUMBER}; continuing."
+            else
+              echo "Skipping PR #${PR_NUMBER}: mergeStateStatus=${MERGE_STATE}."
+            fi
+          done <<< "${PR_NUMBERS}"
