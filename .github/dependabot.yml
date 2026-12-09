@@ -66,11 +66,11 @@ updates:
       - '/.github/actions/*'
     schedule:
       interval: 'daily'
-    # jaaq-common releases faster than Dependabot's 3-day default would let through.
+    # Our own jaaq-eng actions release faster than Dependabot's 3-day default would let through.
     cooldown:
       default-days: 3
       exclude:
-        - 'jaaq-eng/jaaq-common*'
+        - 'jaaq-eng/*'
     open-pull-requests-limit: 10
     commit-message:
       prefix: 'chore'
