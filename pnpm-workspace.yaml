@@ -64,7 +64,7 @@ allowBuilds:
 #                  advisories (GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7) and a
 #                  quadratic-time `{a},b}` rewrite (GHSA-q2hr-2g5m-vwhr); 2.1.7
 #                  keeps the same callable export shape.
-#   - compression: serve@14.2.7 (examples/browser) pins an exact 1.8.1 and no newer serve exists.
+#   - compression: a floor only; serve@14.2.8 (examples/browser) already pins the patched 1.8.2.
 #   - cross-spawn: forced past command injection on Windows when spawning batch
 #              files (GHSA-ghv9-86vm-4v8m, critical). A single copy reaches us, via
 #              eslint, which declares `^7.0.6`, so 7.1.x is in range; caret on the
