@@ -12,7 +12,7 @@ Modern React application demonstrating JAAQ SDK integration with TypeScript and 
 - 🌐 **Web Component** - Framework-agnostic player using custom elements
 - ⚡ **Vite** - Fast development and build
 - 🔷 **TypeScript** - Full type safety
-- ⚛️ **React 18** - Latest React features
+- ⚛️ **React 19** - Latest React features
 
 ## Setup
 
