@@ -153,7 +153,7 @@ overrides:
   source-map-js: '^1.2.2' # GHSA-68fv-2mgg-jv7q – 2026-10-06
   terser: '^5.51.3' # GHSA-6jpm-p5cq-9q44 – 2026-12-01
   undici: '^6.29.1' # GHSA-xjj6-f33q-929c + GHSA-2m5v-pch6-74hx + GHSA-qrxm-fqhp-jwvm — 2026-10-29
-  vite: '^8.3.3' # GHSA-fx2h-pf6j-xcff + GHSA-v6wh-96g9-6wx3 + GHSA-587h-7wmj-h5pm — 2026-10-21; 8.x floor – 2026-12-16
+  vite: '^8.3.3' # GHSA-fx2h-pf6j-xcff + GHSA-v6wh-96g9-6wx3 + GHSA-587h-7wmj-h5pm – 2026-10-21; 8.x floor – 2026-12-16
   brace-expansion@^2.0.0: '^2.1.7' # GHSA-mh99-v99m-4gvg + GHSA-rgw5-rvv9-x895 + GHSA-6j4f-fj2g-mc7p + GHSA-qhr7-859c-m2p7 + GHSA-q2hr-2g5m-vwhr — 2026-10-01
   brace-expansion@^5.0.0: '^5.0.9' # GHSA-mh99-v99m-4gvg + GHSA-rgw5-rvv9-x895 — 2026-08-03
 
