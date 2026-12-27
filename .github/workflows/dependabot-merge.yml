@@ -89,6 +89,62 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPROVER_TOKEN: ${{ steps.approver-token.outputs.token }}
 
+  withdraw-approval:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'synchronize' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write # gh pr merge --disable-auto
+      pull-requests: write
+    env:
+      HAS_APPROVER_KEY: ${{ secrets.DEPENDABOT_APPROVER_PRIVATE_KEY != '' }}
+    steps:
+      - name: Mint an approver token
+        id: approver-token
+        if: env.HAS_APPROVER_KEY == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23liz5VsYexbScRln7
+          private-key: ${{ secrets.DEPENDABOT_APPROVER_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
+
+      - name: Dismiss the approver's approvals
+        run: |
+          set -ux
+          REVIEW_IDS=$(gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews" \
+            --jq '.[] | select(.state == "APPROVED" and .user.login == "jaaq-dependabot-approver[bot]") | .id')
+          while IFS= read -r REVIEW_ID; do
+            if [[ -z "${REVIEW_ID}" ]]; then
+              continue
+            fi
+            gh api --method PUT "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}/dismissals" \
+              --field event=DISMISS \
+              --field message="Dismissed: ${GITHUB_ACTOR} pushed to this Dependabot PR, so it needs a human review."
+          done <<< "${REVIEW_IDS}"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ steps.approver-token.outputs.token || secrets.GITHUB_TOKEN }}
+
+      - name: Withdraw auto-merge
+        run: |
+          set -ux
+          LABELS=$(gh pr view "${PR_URL}" --json labels --jq '.labels[].name')
+          if grep --quiet --line-regexp 'dependabot-automerge' <<< "${LABELS}"; then
+            gh pr edit "${PR_URL}" --remove-label dependabot-automerge
+          fi
+          if [[ $(gh pr view "${PR_URL}" --json autoMergeRequest --jq '.autoMergeRequest != null') == 'true' ]]; then
+            gh pr merge --disable-auto "${PR_URL}"
+          fi
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   scheduled-merge:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04-arm
